@@ -266,7 +266,6 @@ function writeChunks_(text, environment) {
     rows.push([rows.length + 1, text.slice(i, i + CFG.CHUNK_SIZE)]);
   }
   if (rows.length) sheet.getRange(2, 4, rows.length, 2).setValues(rows);
-  styleDatabaseSheet_(sheet);
 }
 
 function readMeta_(environment) {
@@ -287,28 +286,36 @@ function writeMeta_(revision, updatedAt, client, environment) {
     ['updatedAt', updatedAt],
     ['client', client || '']
   ]);
-  styleDatabaseSheet_(sheet);
 }
 
-function writeTableSheet_(ss, name, headers, rows) {
+function writeTableSheet_(ss, name, headers, rows, fullFormat) {
   var sheet = ss.getSheetByName(name);
-  if (!sheet) sheet = ss.insertSheet(name);
+  var isNew = !sheet;
+  if (isNew) sheet = ss.insertSheet(name);
   var allRows = [headers].concat(rows);
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
+
+  // Lewati sheet yang sudah kosong ber-header agar simpan realtime jauh lebih cepat
+  if (!isNew && !fullFormat && rows.length === 0 && lastRow === 1 && lastCol >= headers.length) {
+    return;
+  }
+
   if (lastRow > allRows.length && lastCol > 0) {
     sheet.getRange(allRows.length + 1, 1, lastRow - allRows.length, lastCol).clearContent().clearFormat();
   }
   sheet.getRange(1, 1, allRows.length, headers.length).setValues(allRows);
-  sheet.setFrozenRows(1);
-  sheet.setRowHeight(1, 32);
 
-  sheet.getRange(1, 1, 1, headers.length)
-    .setBackground('#073763')
-    .setFontColor('#ffffff')
-    .setFontWeight('bold')
-    .setHorizontalAlignment('center')
-    .setVerticalAlignment('middle');
+  if (isNew || fullFormat || lastRow === 0) {
+    sheet.setFrozenRows(1);
+    sheet.setRowHeight(1, 32);
+    sheet.getRange(1, 1, 1, headers.length)
+      .setBackground('#073763')
+      .setFontColor('#ffffff')
+      .setFontWeight('bold')
+      .setHorizontalAlignment('center')
+      .setVerticalAlignment('middle');
+  }
 
   if (rows.length > 0) {
     var bgs = [];
@@ -329,11 +336,13 @@ function writeTableSheet_(ss, name, headers, rows) {
   sheet.getRange(1, 1, allRows.length, headers.length)
     .setBorder(true, true, true, true, true, true, '#dbe7f0', SpreadsheetApp.BorderStyle.SOLID);
 
-  sheet.autoResizeColumns(1, headers.length);
-  for (var col = 1; col <= headers.length; col++) {
-    var w = sheet.getColumnWidth(col);
-    if (w < 110) sheet.setColumnWidth(col, 110);
-    else if (w > 300) sheet.setColumnWidth(col, 300);
+  if (isNew || fullFormat) {
+    sheet.autoResizeColumns(1, headers.length);
+    for (var col = 1; col <= headers.length; col++) {
+      var w = sheet.getColumnWidth(col);
+      if (w < 110) sheet.setColumnWidth(col, 110);
+      else if (w > 300) sheet.setColumnWidth(col, 300);
+    }
   }
 }
 
